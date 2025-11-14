@@ -7,7 +7,7 @@ This script demonstrates:
 3. Creating a basic metric
 4. Running everything through the pipeline
 
-Run this after fetching league data with sleeper_fetcher.py
+Run this after fetching league data with utils/sleeper_fetcher.py
 """
 
 import logging
@@ -252,16 +252,16 @@ def main():
     print("="*60 + "\n")
 
     # Note: Replace this with an actual league ID from your data
-    # You need to run sleeper_fetcher.py first to have data available
+    # You need to run utils/sleeper_fetcher.py first to have data available
     league_id = "1257426167535779840"
 
     print("Step 1: Initialize Data Clients")
     print("-" * 40)
 
     try:
-        # Create clients
-        league_client = LeagueClient(league_id=league_id, data_dir="../data")
-        player_client = PlayerClient(data_dir="../data")
+        # Create clients (uses config.DATA_DIR by default)
+        league_client = LeagueClient(league_id=league_id)
+        player_client = PlayerClient()
 
         # Test client functionality
         league_info = league_client.get_league_info()
@@ -277,7 +277,7 @@ def main():
         print(f"\n❌ Error: {e}")
         print("\nTo run this example:")
         print("1. Update the league_id variable above")
-        print("2. Run: python sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --all")
+        print("2. Run: python utils/sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --all")
         print("3. Then run this example script again")
         return
 

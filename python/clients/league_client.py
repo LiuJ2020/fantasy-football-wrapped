@@ -7,6 +7,12 @@ from pathlib import Path
 from typing import Dict, List, Optional, Union
 import json
 import logging
+
+# Import config
+import sys
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from config import DATA_DIR, get_league_dir
+
 from .schemas import (
     LeagueInfo, User, Roster, Matchup, Transaction,
     Draft, DraftPick, NFLState
@@ -25,27 +31,34 @@ class LeagueClient:
         logger: Logger instance
     """
 
-    def __init__(self, league_id: str, data_dir: str = "../data"):
+    def __init__(self, league_id: str, data_dir: Optional[str] = None):
         """
         Initialize league client.
 
         Args:
             league_id: Sleeper league ID
-            data_dir: Root data directory path (relative or absolute)
+            data_dir: Root data directory path (relative or absolute).
+                     If None, uses config.DATA_DIR
 
         Raises:
             ValueError: If league data directory doesn't exist
         """
         self.league_id = league_id
-        self.data_dir = Path(data_dir).resolve()
-        self.league_dir = self.data_dir / "leagues" / league_id
+
+        # Use config DATA_DIR if not specified
+        if data_dir is None:
+            self.data_dir = DATA_DIR
+            self.league_dir = get_league_dir(league_id)
+        else:
+            self.data_dir = Path(data_dir).resolve()
+            self.league_dir = self.data_dir / "leagues" / league_id
 
         self.logger = logging.getLogger(f"LeagueClient[{league_id}]")
 
         if not self.league_dir.exists():
             raise ValueError(
                 f"League data not found at: {self.league_dir}\n"
-                f"Please fetch league data first using sleeper_fetcher.py"
+                f"Please fetch league data first using utils/sleeper_fetcher.py"
             )
 
         self.logger.info(f"Initialized LeagueClient for league {league_id}")

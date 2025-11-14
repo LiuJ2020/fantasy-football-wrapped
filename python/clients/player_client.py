@@ -7,6 +7,12 @@ from pathlib import Path
 from typing import Dict, List, Optional
 import json
 import logging
+
+# Import config
+import sys
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from config import DATA_DIR, PLAYERS_DIR, get_players_file
+
 from .schemas import Player
 
 
@@ -22,18 +28,24 @@ class PlayerClient:
         _player_cache: Cache of loaded player data
     """
 
-    def __init__(self, data_dir: str = "../data"):
+    def __init__(self, data_dir: Optional[str] = None):
         """
         Initialize player client.
 
         Args:
-            data_dir: Root data directory path (relative or absolute)
+            data_dir: Root data directory path (relative or absolute).
+                     If None, uses config.DATA_DIR
 
         Raises:
             ValueError: If players data directory doesn't exist
         """
-        self.data_dir = Path(data_dir).resolve()
-        self.players_dir = self.data_dir / "players"
+        # Use config DATA_DIR if not specified
+        if data_dir is None:
+            self.data_dir = DATA_DIR
+            self.players_dir = PLAYERS_DIR
+        else:
+            self.data_dir = Path(data_dir).resolve()
+            self.players_dir = self.data_dir / "players"
 
         self.logger = logging.getLogger("PlayerClient")
         self._player_cache: Optional[Dict[str, Dict]] = None
@@ -41,7 +53,7 @@ class PlayerClient:
         if not self.players_dir.exists():
             raise ValueError(
                 f"Players data not found at: {self.players_dir}\n"
-                f"Please fetch player data first using sleeper_fetcher.py"
+                f"Please fetch player data first using utils/sleeper_fetcher.py"
             )
 
         self.logger.info("Initialized PlayerClient")

@@ -19,13 +19,22 @@ from typing import Dict, List, Set, Optional, Any
 import requests
 from retry import retry
 
+# Import configuration
+import sys
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from config import (
+    DATA_DIR,
+    LEAGUES_DIR,
+    PLAYERS_DIR,
+    SLEEPER_API_BASE_URL,
+    SLEEPER_API_RATE_LIMIT_MEAN,
+    SLEEPER_API_RATE_LIMIT_STDDEV,
+    ensure_data_directories,
+)
+
 
 class SleeperAPIClient:
     """Client for interacting with the Sleeper API."""
-
-    BASE_URL = "https://api.sleeper.app"
-    RATE_LIMIT_MEAN = 2.0  # Mean delay in seconds (Gaussian distribution center)
-    RATE_LIMIT_STDDEV = 0.5  # Standard deviation for human-like variation
 
     def __init__(self, rate_limit_enabled: bool = True):
         self.session = requests.Session()
@@ -40,7 +49,7 @@ class SleeperAPIClient:
 
         elapsed = time.time() - self.last_request_time
         # Generate a delay from Gaussian distribution, ensuring it's positive
-        delay = max(0.1, random.gauss(self.RATE_LIMIT_MEAN, self.RATE_LIMIT_STDDEV))
+        delay = max(0.1, random.gauss(SLEEPER_API_RATE_LIMIT_MEAN, SLEEPER_API_RATE_LIMIT_STDDEV))
 
         if elapsed < delay:
             sleep_time = delay - elapsed
@@ -59,7 +68,7 @@ class SleeperAPIClient:
     def _make_request(self, endpoint: str, params: Optional[Dict] = None) -> Any:
         """Make a GET request to the Sleeper API with exponential retry."""
         self._rate_limit()
-        url = f"{self.BASE_URL}{endpoint}"
+        url = f"{SLEEPER_API_BASE_URL}{endpoint}"
 
         try:
             response = self.session.get(url, params=params, timeout=10)
@@ -125,12 +134,24 @@ class SleeperAPIClient:
 class SleeperDataFetcher:
     """Fetches and saves Sleeper fantasy football data."""
 
-    def __init__(self, data_dir: str = "data", rate_limit_enabled: bool = True):
+    def __init__(self, data_dir: Optional[str] = None, rate_limit_enabled: bool = True):
         self.client = SleeperAPIClient(rate_limit_enabled=rate_limit_enabled)
-        self.data_dir = Path(data_dir)
-        self.leagues_dir = self.data_dir / "leagues"
-        self.players_dir = self.data_dir / "players"
-        self.logge = logging.getLogger("SleeperDataFetcher")
+
+        # Use config DATA_DIR if not specified
+        if data_dir is None:
+            self.data_dir = DATA_DIR
+            self.leagues_dir = LEAGUES_DIR
+            self.players_dir = PLAYERS_DIR
+        else:
+            # Allow override for custom data directory
+            self.data_dir = Path(data_dir)
+            self.leagues_dir = self.data_dir / "leagues"
+            self.players_dir = self.data_dir / "players"
+
+        self.logger = logging.getLogger("SleeperDataFetcher")
+
+        # Ensure directories exist
+        ensure_data_directories()
 
         # Player API parameters
         self.player_params = {
@@ -149,7 +170,7 @@ class SleeperDataFetcher:
         self._ensure_dir(filepath.parent)
         with open(filepath, "w") as f:
             json.dump(data, f, indent=2)
-        self.self.logger.info(f"Saved: {filepath}")
+        self.logger.info(f"Saved: {filepath}")
 
     def get_league_id_from_username(
         self, username: str, season: str = "2024"
@@ -418,8 +439,8 @@ def main():
     parser.add_argument(
         "--data-dir",
         type=str,
-        default="../data",
-        help="Directory to save data (default: data)",
+        default=None,
+        help="Directory to save data (default: uses config.DATA_DIR)",
     )
 
     # Rate limiting

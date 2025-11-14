@@ -1,9 +1,35 @@
 # fantasy-football-wrapped
 Tooling and a website to visualize interesting statistics about fantasy football.
 
+## Project Structure
+
+```
+python/
+├── config.py                  # Centralized configuration (data paths, API settings)
+├── utils/
+│   └── sleeper_fetcher.py     # Sleeper API data fetcher
+├── clients/
+│   ├── league_client.py       # League data API
+│   ├── player_client.py       # Player data API
+│   └── schemas.py             # Pydantic data models
+├── core/
+│   ├── registry.py            # Component registration system
+│   ├── base_metric.py         # Metric base class
+│   ├── base_transformer.py    # Transformer base class
+│   └── pipeline.py            # Analytics pipeline orchestrator
+└── example_usage.py           # Framework usage examples
+```
+
+## Configuration
+
+The project uses centralized configuration in `python/config.py`:
+- **DATA_DIR**: Root data directory (default: `data/`, override via `DATA_DIR` environment variable)
+- **SLEEPER_API_BASE_URL**: Sleeper API endpoint
+- **Rate limiting settings**: Gaussian distribution parameters for human-like requests
+
 ## Sleeper Data Fetcher
 
-A Python script to fetch and save Sleeper fantasy football league and player data.
+A Python utility to fetch and save Sleeper fantasy football league and player data.
 
 ### Installation
 
@@ -19,16 +45,16 @@ The script can be used with either a league ID or a Sleeper username.
 
 ```bash
 # Using league ID
-python python/sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --fetch-league
+python python/utils/sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --fetch-league
 
 # Using username
-python python/sleeper_fetcher.py --username YOUR_USERNAME --fetch-league
+python python/utils/sleeper_fetcher.py --username YOUR_USERNAME --fetch-league
 ```
 
 #### Fetch Player Data Only
 
 ```bash
-python python/sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --fetch-players
+python python/utils/sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --fetch-players
 ```
 
 Note: Player data requires league data to be fetched first (to extract player IDs).
@@ -37,16 +63,16 @@ Note: Player data requires league data to be fetched first (to extract player ID
 
 ```bash
 # Using league ID
-python python/sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --all
+python python/utils/sleeper_fetcher.py --league-id YOUR_LEAGUE_ID --all
 
 # Using username
-python python/sleeper_fetcher.py --username YOUR_USERNAME --all
+python python/utils/sleeper_fetcher.py --username YOUR_USERNAME --all
 ```
 
 #### Additional Options
 
-- `--season YEAR`: Specify the season year when using username (default: 2024)
-- `--data-dir PATH`: Specify custom data directory (default: data)
+- `--season YEAR`: Specify the season year when using username (default: 2025)
+- `--data-dir PATH`: Specify custom data directory (default: uses `config.DATA_DIR`)
 - `--no-rate-limit`: Disable rate limiting (requests sent immediately without delays)
 
 ### Data Structure
@@ -101,14 +127,18 @@ data/
 
 ```bash
 # Fetch all data for a specific league
-python python/sleeper_fetcher.py --league-id 123456789 --all
+python python/utils/sleeper_fetcher.py --league-id 123456789 --all
 
 # Fetch leagues for a user and get all data
-python python/sleeper_fetcher.py --username myusername --all --season 2024
+python python/utils/sleeper_fetcher.py --username myusername --all --season 2025
 
 # Fetch only league data for a different season
-python python/sleeper_fetcher.py --username myusername --fetch-league --season 2023
+python python/utils/sleeper_fetcher.py --username myusername --fetch-league --season 2024
 
 # Fetch data without rate limiting (faster but less human-like)
-python python/sleeper_fetcher.py --league-id 123456789 --all --no-rate-limit
+python python/utils/sleeper_fetcher.py --league-id 123456789 --all --no-rate-limit
+
+# Use custom data directory
+export DATA_DIR="/path/to/custom/data"
+python python/utils/sleeper_fetcher.py --league-id 123456789 --all
 ```

@@ -1,4 +1,6 @@
 requests
 retry
+pydantic
+pandas
 
 ipykernel

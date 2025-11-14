@@ -30,6 +30,25 @@ class LeagueInfo(BaseModel):
     roster_positions: List[str] = Field(default_factory=list)
     total_rosters: int = 12
     draft_id: Optional[str] = None
+    season_type: Optional[str] = None
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+    avatar: Optional[str] = None
+    company_id: Optional[str] = None
+    shard: Optional[int] = None
+    previous_league_id: Optional[str] = None
+    bracket_id: Optional[int] = None
+    last_message_id: Optional[str] = None
+    last_message_time: Optional[int] = None
+    last_author_id: Optional[str] = None
+    last_author_display_name: Optional[str] = None
+    last_author_avatar: Optional[str] = None
+    last_author_is_bot: Optional[bool] = None
+    last_read_id: Optional[str] = None
+    last_pinned_message_id: Optional[str] = None
+    last_message_text_map: Optional[Dict[str, Any]] = None
+    last_message_attachment: Optional[Dict[str, Any]] = None
+    group_id: Optional[str] = None
+    loser_bracket_id: Optional[int] = None
 
     @property
     def num_teams(self) -> int:
@@ -55,6 +74,10 @@ class User(BaseModel):
     display_name: str
     avatar: Optional[str] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)
+    is_bot: Optional[bool] = None
+    is_owner: Optional[bool] = None
+    league_id: Optional[str] = None
+    settings: Optional[Dict[str, Any]] = None
 
     def __hash__(self):
         """Allow User to be hashable for set operations."""
@@ -67,53 +90,94 @@ class User(BaseModel):
         return False
 
 
-class RosterSettings(BaseModel):
-    """Roster settings and record."""
-    wins: int = 0
-    losses: int = 0
-    ties: int = 0
-    fpts: float = 0.0  # Total fantasy points
-    fpts_against: float = 0.0
-    ppts: float = 0.0  # Projected points
-
-
 class Roster(BaseModel):
     """Team roster data."""
     model_config = ConfigDict(extra='allow')
 
     roster_id: int
     owner_id: str
+    league_id: str
     players: List[str] = Field(default_factory=list)
     starters: List[str] = Field(default_factory=list)
-    reserve: List[str] = Field(default_factory=list)
-    taxi: List[str] = Field(default_factory=list)
+    reserve: Optional[List[str]] = None
+    taxi: Optional[List[str]] = None
+    co_owners: Optional[List[str]] = None
+    keepers: Optional[List[str]] = None
+    player_map: Optional[Dict[str, Any]] = None
     settings: Dict[str, Any] = Field(default_factory=dict)
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
     @property
     def wins(self) -> int:
         """Get number of wins."""
-        return self.settings.get('wins', 0)
+        return int(self.settings.get('wins', 0))
 
     @property
     def losses(self) -> int:
         """Get number of losses."""
-        return self.settings.get('losses', 0)
+        return int(self.settings.get('losses', 0))
 
     @property
     def ties(self) -> int:
         """Get number of ties."""
-        return self.settings.get('ties', 0)
+        return int(self.settings.get('ties', 0))
 
     @property
     def total_points(self) -> float:
-        """Get total fantasy points scored."""
-        return float(self.settings.get('fpts', 0.0))
+        """Get total fantasy points scored (including decimal)."""
+        fpts = float(self.settings.get('fpts', 0.0))
+        fpts_decimal = float(self.settings.get('fpts_decimal', 0.0))
+        return fpts + (fpts_decimal / 100.0)
 
     @property
     def points_against(self) -> float:
-        """Get total points against."""
-        return float(self.settings.get('fpts_against', 0.0))
+        """Get total points against (including decimal)."""
+        fpts_against = float(self.settings.get('fpts_against', 0.0))
+        fpts_against_decimal = float(self.settings.get('fpts_against_decimal', 0.0))
+        return fpts_against + (fpts_against_decimal / 100.0)
+
+    @property
+    def projected_points(self) -> float:
+        """Get total projected points (including decimal)."""
+        ppts = float(self.settings.get('ppts', 0.0))
+        ppts_decimal = float(self.settings.get('ppts_decimal', 0.0))
+        return ppts + (ppts_decimal / 100.0)
+
+    @property
+    def total_moves(self) -> int:
+        """Get total number of roster moves/transactions."""
+        return int(self.settings.get('total_moves', 0))
+
+    @property
+    def waiver_budget_used(self) -> int:
+        """Get total FAAB/waiver budget used."""
+        return int(self.settings.get('waiver_budget_used', 0))
+
+    @property
+    def waiver_position(self) -> int:
+        """Get current waiver priority position."""
+        return int(self.settings.get('waiver_position', 0))
+
+    @property
+    def record(self) -> str:
+        """Get win/loss record string from metadata if available."""
+        return self.metadata.get('record', f"{self.wins}-{self.losses}")
+
+    @property
+    def streak(self) -> str:
+        """Get current win/loss streak from metadata if available."""
+        return self.metadata.get('streak', '')
+
+    @property
+    def active_players(self) -> List[str]:
+        """Get list of active players (excludes reserve and taxi)."""
+        excluded = set()
+        if self.reserve:
+            excluded.update(self.reserve)
+        if self.taxi:
+            excluded.update(self.taxi)
+
+        return [p for p in self.players if p not in excluded]
 
 
 class Matchup(BaseModel):
@@ -138,13 +202,17 @@ class Transaction(BaseModel):
     type: str  # 'trade', 'waiver', 'free_agent'
     status: str  # 'complete', 'failed', etc.
     roster_ids: List[int] = Field(default_factory=list)
-    adds: Dict[str, int] = Field(default_factory=dict)  # player_id -> roster_id
-    drops: Dict[str, int] = Field(default_factory=dict)  # player_id -> roster_id
+    adds: Optional[Dict[str, int]] = None  # player_id -> roster_id (can be null)
+    drops: Optional[Dict[str, int]] = None  # player_id -> roster_id (can be null)
     draft_picks: List[Dict[str, Any]] = Field(default_factory=list)
     waiver_budget: List[Dict[str, Any]] = Field(default_factory=list)
-    settings: Dict[str, Any] = Field(default_factory=dict)
-    metadata: Dict[str, Any] = Field(default_factory=dict)
+    settings: Optional[Dict[str, Any]] = None  # Can be null
+    metadata: Optional[Dict[str, Any]] = None  # Can be null
     created: Optional[int] = None  # Unix timestamp
+    leg: Optional[int] = None
+    creator: Optional[str] = None  # user_id of transaction creator
+    consenter_ids: Optional[List[int]] = None
+    status_updated: Optional[int] = None  # Unix timestamp
 
 
 class DraftPick(BaseModel):
@@ -158,6 +226,9 @@ class DraftPick(BaseModel):
     draft_slot: int
     pick_no: int
     metadata: Dict[str, Any] = Field(default_factory=dict)
+    draft_id: Optional[str] = None
+    is_keeper: Optional[bool] = None
+    reactions: Optional[Dict[str, Any]] = None
 
 
 class Draft(BaseModel):
@@ -169,9 +240,17 @@ class Draft(BaseModel):
     type: str  # 'snake', 'linear', 'auction'
     status: str  # 'complete', 'in_progress', etc.
     settings: Dict[str, Any] = Field(default_factory=dict)
-    slot_to_roster_id: Dict[str, int] = Field(default_factory=dict)
     draft_order: Dict[str, int] = Field(default_factory=dict)
     metadata: Dict[str, Any] = Field(default_factory=dict)
+    league_id: Optional[str] = None
+    sport: Optional[str] = None
+    season_type: Optional[str] = None
+    created: Optional[int] = None
+    creators: Optional[List[str]] = None
+    start_time: Optional[int] = None
+    last_picked: Optional[int] = None
+    last_message_id: Optional[str] = None
+    last_message_time: Optional[int] = None
 
 
 class PlayerProjection(BaseModel):
@@ -232,6 +311,8 @@ class NFLState(BaseModel):
     league_season: Optional[str] = None
     season_start_date: Optional[str] = None
     previous_season: Optional[str] = None
+    league_create_season: Optional[str] = None
+    season_has_scores: Optional[bool] = None
 
 
 # Validation helper functions

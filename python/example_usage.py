@@ -210,14 +210,14 @@ class TeamRankingsMetric(BaseMetric):
 
         # Add rankings
         rankings['rank_by_avg'] = rankings['avg_points'].rank(ascending=False)
-        rankings['rank_by_total'] = rankings['total_points'].rank(ascending=False)
+        rankings['rank_by_total'] = rankings['total_points_x'].rank(ascending=False)
 
         # Sort by average points
         rankings = rankings.sort_values('avg_points', ascending=False)
 
         # Select and order columns
         rankings = rankings[[
-            'rank_by_avg', 'display_name', 'avg_points', 'total_points',
+            'rank_by_avg', 'display_name', 'avg_points', 'total_points_x',
             'games', 'wins', 'losses'
         ]]
 

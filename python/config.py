@@ -23,11 +23,6 @@ SLEEPER_API_BASE_URL = "https://api.sleeper.app/v1"
 SLEEPER_API_RATE_LIMIT_MEAN = 2.0  # seconds
 SLEEPER_API_RATE_LIMIT_STDDEV = 0.5  # seconds
 
-# Default values
-DEFAULT_SEASON = "2024"
-DEFAULT_MAX_WEEK = 18
-DEFAULT_NUM_TEAMS = 12
-
 
 def ensure_data_directories():
     """
